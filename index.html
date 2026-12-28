@@ -738,17 +738,102 @@
     }
 
     function hapusAbsensiHarian() { const t=document.getElementById('absTgl').value,k=document.getElementById('absKelas').value,m=document.getElementById('absMapel').value; if(!t||!k||!m)return alert('Lengkapi!'); if(confirm('Hapus absensi hari ini?')){ loading(true); google.script.run.withSuccessHandler(r=>{loading(false);alert(r.count+' dihapus.');loadAllData();}).deleteAbsensiHarian(t,k,m,getTA(),getSmt()); } }
-    function kirimAbsenQR(txt) {
-      const tgl = document.getElementById('qrTgl').value;
-      if (!validasiTanggalAktif(tgl, 'absensi QR')) return;
-      loading(true);
-      google.script.run.withSuccessHandler(r=>{loading(false);document.getElementById('qrResult').innerText=r.message;if(r.success)loadAllData();})
-        .saveAbsensiQR(tgl, document.getElementById('qrMapel').value, txt, currentUser.nama, getTA(), getSmt());
-    }
-    function scanQRFromFile() { const f=document.getElementById('qrFile').files[0]; if(!f)return; new Html5Qrcode("qr-reader").scanFile(f,true).then(t=>kirimAbsenQR(t)).catch(()=>alert('QR tidak terbaca')); }
-    function submitQRManual() { const i=document.getElementById('qrManualInput'); if(i.value.trim()){ kirimAbsenQR(i.value.trim()); i.value=''; } }
-    function startQR() { if(html5QrCode)return; html5QrCode=new Html5Qrcode("qr-reader"); html5QrCode.start({facingMode:"environment"},{fps:10,qrbox:200},t=>kirimAbsenQR(t),()=>{}).catch(()=>{html5QrCode=null;alert('Gunakan Foto / Upload Gambar QR.');}); }
-    function stopQR() { if(html5QrCode) html5QrCode.stop().then(()=>html5QrCode=null); }
+    let qrCooldown = false;
+let lastScannedQR = '';
+
+function tampilkanStatusQR(pesan, tipe) {
+  const el = document.getElementById('qrResult');
+  el.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'border-emerald-300', 'bg-red-100', 'text-red-800', 'border-red-300', 'bg-blue-100', 'text-blue-800', 'border-blue-300');
+  if (tipe === 'ok') {
+    el.classList.add('bg-emerald-100', 'text-emerald-800', 'border-emerald-300');
+  } else if (tipe === 'err') {
+    el.classList.add('bg-red-100', 'text-red-800', 'border-red-300');
+  } else {
+    el.classList.add('bg-blue-100', 'text-blue-800', 'border-blue-300');
+  }
+  el.innerText = pesan;
+}
+
+function kirimAbsenQR(txt) {
+  const tgl = document.getElementById('qrTgl').value;
+  if (!validasiTanggalAktif(tgl, 'absensi QR')) return;
+  if (qrCooldown) return; // Cegah spam scan
+
+  const nisn = String(txt).trim();
+  const mapel = document.getElementById('qrMapel').value;
+  if (!mapel) {
+    tampilkanStatusQR('Pilih Mapel terlebih dahulu!', 'err');
+    return;
+  }
+
+  qrCooldown = true;
+  lastScannedQR = nisn;
+  tampilkanStatusQR(`Memproses scan: ${nisn}...`, 'info');
+  loading(true);
+
+  google.script.run
+    .withSuccessHandler(r => {
+      loading(false);
+      if (r.success) {
+        tampilkanStatusQR('✅ ' + (r.message || `Berhasil absen: ${nisn}`), 'ok');
+        loadAllData();
+      } else {
+        tampilkanStatusQR('⚠️ ' + (r.message || `Gagal absen: ${nisn}`), 'err');
+      }
+      // Buka kunci scan lagi setelah 3 detik
+      setTimeout(() => { qrCooldown = false; }, 3000);
+    })
+    .withFailureHandler(err => {
+      loading(false);
+      tampilkanStatusQR('❌ Gagal terhubung ke server: ' + err, 'err');
+      setTimeout(() => { qrCooldown = false; }, 3000);
+    })
+    .saveAbsensiQR(tgl, mapel, nisn, currentUser.nama, getTA(), getSmt());
+}
+
+function scanQRFromFile() {
+  const f = document.getElementById('qrFile').files[0];
+  if (!f) return;
+  new Html5Qrcode("qr-reader").scanFile(f, true)
+    .then(t => kirimAbsenQR(t))
+    .catch(() => tampilkanStatusQR('QR tidak terbaca pada foto.', 'err'));
+}
+
+function submitQRManual() {
+  const i = document.getElementById('qrManualInput');
+  if (i.value.trim()) {
+    qrCooldown = false;
+    kirimAbsenQR(i.value.trim());
+    i.value = '';
+  }
+}
+
+function startQR() {
+  if (html5QrCode) return;
+  html5QrCode = new Html5Qrcode("qr-reader");
+  html5QrCode.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: 200 },
+    t => {
+      if (qrCooldown || t === lastScannedQR) return;
+      kirimAbsenQR(t);
+    },
+    () => {}
+  ).catch(() => {
+    html5QrCode = null;
+    alert('Gunakan Foto / Upload Gambar QR.');
+  });
+}
+
+function stopQR() {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      html5QrCode = null;
+      lastScannedQR = '';
+      qrCooldown = false;
+    }).catch(() => { html5QrCode = null; });
+  }
+}
 
     function renderNilaiManual() { document.getElementById('listNilaiManual').innerHTML=db.siswa.filter(s=>s[3]===document.getElementById('nilKelas').value).map(s=>`<div class="flex justify-between p-1.5 border rounded text-xs"><span>${s[1]}</span><input type="number" min="0" max="100" data-nisn="${s[0]}" data-nama="${s[1]}" class="nil-item border rounded w-16 text-center text-slate-800"></div>`).join(''); }
     function simpanNilaiManual(overwrite) {
