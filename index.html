@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GuruMapel Pro v6.0 - SMA</title>
+  <title>GuruMapel Pro v6.1 - SMA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' }</script>
   <script src="https://unpkg.com/html5-qrcode"></script>
@@ -41,7 +41,7 @@
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
       <div class="text-center mb-6">
         <div class="w-16 h-16 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl"><i class="fa-solid fa-chalkboard-user"></i></div>
-        <h1 class="text-2xl font-bold text-slate-800 dark:text-white">GuruMapel Pro v6.0</h1>
+        <h1 class="text-2xl font-bold text-slate-800 dark:text-white">GuruMapel Pro v6.1</h1>
         <p class="text-sm text-slate-500 dark:text-slate-400">SMA - Kurikulum Merdeka</p>
       </div>
       <form onsubmit="handleLogin(event)" class="space-y-4">
@@ -511,7 +511,7 @@
         </div>
       </section>
 
-      <!-- 10. PROFIL, TTD DIGITAL, AKUN & LOG AKTIVITAS -->
+      <!-- 10. PROFIL, TTD DIGITAL, DATA KEPSEK, AKUN & LOG AKTIVITAS -->
       <section id="tab-guru" class="tab-content hidden space-y-5">
         <h1 class="text-2xl font-bold">Profil, Tanda Tangan & Manajemen Akun</h1>
         <div class="grid md:grid-cols-2 gap-5">
@@ -543,6 +543,25 @@
             <button onclick="simpanGuruBaru()" class="w-full bg-blue-700 text-white py-2 rounded font-semibold text-sm">Tambahkan Akun</button>
           </div>
         </div>
+
+        <!-- DATA KEPALA SEKOLAH (KHUSUS ADMIN) -->
+        <div id="boxDataKepsek" class="hidden bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm space-y-2 border-l-4 border-purple-600">
+          <h3 class="font-bold text-sm border-b pb-1">Data Kepala Sekolah (Tanda Tangan Laporan / PDF)</h3>
+          <div class="grid md:grid-cols-2 gap-2">
+            <input type="text" id="kpNama" placeholder="Nama Lengkap Kepala Sekolah" class="w-full p-2 border rounded text-sm dark:bg-slate-700">
+            <input type="text" id="kpNIP" placeholder="NIP Kepala Sekolah" class="w-full p-2 border rounded text-sm dark:bg-slate-700">
+          </div>
+          <button onclick="simpanDataKepsek()" class="bg-purple-700 text-white px-4 py-2 rounded font-semibold text-xs">Simpan Nama & NIP Kepsek</button>
+          <div class="pt-2 border-t space-y-2">
+            <h4 class="font-bold text-xs">Tanda Tangan Digital Kepala Sekolah (PNG Transparan)</h4>
+            <div id="previewTTDKepsek" class="h-16 border rounded flex items-center justify-center bg-slate-50 text-xs text-slate-400">Belum ada TTD Kepsek</div>
+            <div class="flex gap-2">
+              <input type="file" id="ttdKepsekFile" accept="image/png,image/jpeg" class="flex-1 text-xs border p-1.5 rounded">
+              <button onclick="uploadTTDKepsekUI()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-xs font-semibold">Upload TTD</button>
+            </div>
+          </div>
+        </div>
+
         <div id="boxDaftarGuru" class="hidden bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm overflow-x-auto space-y-2">
           <h3 class="font-bold text-sm">Daftar Semua Akun (Khusus Admin)</h3>
           <table class="w-full text-xs text-left border-collapse">
@@ -630,6 +649,7 @@
 
       document.getElementById('boxTambahGuru').classList.toggle('hidden', !isAdmin);
       document.getElementById('boxDaftarGuru').classList.toggle('hidden', !isAdmin);
+      document.getElementById('boxDataKepsek').classList.toggle('hidden', !isAdmin);
       document.getElementById('boxLogAdmin').classList.toggle('hidden', !isAdmin);
       document.getElementById('btnSyncLibur').classList.toggle('hidden', !isAdmin);
       document.getElementById('formAdminLibur').classList.toggle('hidden', !isAdmin);
@@ -656,9 +676,14 @@
       db = data;
       ['catatan','cp_tp','jadwal','libur','users','logs'].forEach(k => db[k] = db[k] || []);
       db.kepsekInfo = db.kepsekInfo || { nama:'', nip:'-', ttdUrl:'' };
-      if (db.kepsekInfo.nama) document.getElementById('prtKepsekNama').innerText = db.kepsekInfo.nama;
-      if (db.kepsekInfo.nip) document.getElementById('prtKepsekNIP').innerText = 'NIP. ' + db.kepsekInfo.nip;
-      document.getElementById('ttdImgKepsek').innerHTML = db.kepsekInfo.ttdUrl ? `<img src="${db.kepsekInfo.ttdUrl}" class="max-h-14 object-contain">` : '';
+
+      const kp = db.kepsekInfo;
+      document.getElementById('kpNama').value = kp.nama || '';
+      document.getElementById('kpNIP').value = (kp.nip && kp.nip !== '-') ? kp.nip : '';
+      document.getElementById('previewTTDKepsek').innerHTML = kp.ttdUrl ? `<img src="${kp.ttdUrl}" class="max-h-14 object-contain">` : 'Belum ada TTD Kepsek';
+      document.getElementById('prtKepsekNama').innerText = kp.nama || '__________________________';
+      document.getElementById('prtKepsekNIP').innerText = 'NIP. ' + (kp.nip && kp.nip !== '' ? kp.nip : '-');
+      document.getElementById('ttdImgKepsek').innerHTML = kp.ttdUrl ? `<img src="${kp.ttdUrl}" class="max-h-14 object-contain">` : '';
 
       const kOpts = db.kelas.map(k => `<option value="${k[1]}">${k[1]}</option>`).join('');
       document.querySelectorAll('.select-kelas').forEach(s => s.innerHTML = '<option value="">'+(s.id==='fltKelas'?'Semua Kelas':'-- Pilih Kelas --')+'</option>'+kOpts);
@@ -676,7 +701,7 @@
           document.getElementById('loginPage').classList.add('hidden');
           document.getElementById('mainApp').classList.remove('hidden');
           applyUserUI();
-          if (res.initialData) applyInitialData(res.initialData); else loadAllData();
+          loadAllData();
         } else {
           m.innerText = (res && res.message) ? res.message : 'Login gagal.';
           m.classList.remove('hidden');
@@ -688,6 +713,29 @@
     function logout() {
       currentUser = null; localStorage.removeItem('gm_session_v6'); stopQR();
       document.getElementById('mainApp').classList.add('hidden'); document.getElementById('loginPage').classList.remove('hidden');
+    }
+
+    function simpanDataKepsek() {
+      loading(true);
+      google.script.run.withSuccessHandler(r => {
+        loading(false);
+        if (r.success) { alert('Data Kepala Sekolah tersimpan!'); loadAllData(); }
+        else alert(r.message);
+      }).saveDataKepsek(currentUser.username, document.getElementById('kpNama').value, document.getElementById('kpNIP').value);
+    }
+
+    function uploadTTDKepsekUI() {
+      const file = document.getElementById('ttdKepsekFile').files[0];
+      if (!file) return alert('Pilih gambar PNG/JPG tanda tangan Kepsek!');
+      const reader = new FileReader(); loading(true);
+      reader.onload = e => {
+        google.script.run.withSuccessHandler(r => {
+          loading(false);
+          if (r.success) { alert('TTD Kepala Sekolah tersimpan!'); loadAllData(); }
+          else alert(r.message);
+        }).uploadTTDKepsek(currentUser.username, e.target.result, file.name, file.type);
+      };
+      reader.readAsDataURL(file);
     }
 
     function uploadTTD() {
@@ -792,7 +840,6 @@
       document.getElementById('listPerluPerhatian').innerHTML = perhatian.length ? perhatian.slice(0,10).join('') : '<p class="text-emerald-600">Semua siswa terpantau aman.</p>';
     }
 
-    // Nilai efektif: ambil yang lebih tinggi antara Nilai Asli vs Remedial
     function nilaiEfektif(nRow) {
       const asli = Number(nRow[7]);
       const rem = (nRow[12] !== '' && nRow[12] !== null && nRow[12] !== undefined) ? Number(nRow[12]) : null;
@@ -872,13 +919,21 @@
       const wb = XLSX.utils.book_new();
       const add = (a,n) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a.length?a:[['']]), n);
       add(db.kelas,'Kelas'); add(db.siswa,'Siswa'); add(db.cp_tp,'CP_TP'); add(db.jurnal,'Jurnal'); add(db.absensi,'Absensi'); add(db.penilaian,'Penilaian'); add(db.catatan,'Catatan'); add(db.jadwal,'Jadwal'); add(db.libur,'Libur');
-      XLSX.writeFile(wb, `Backup_GuruMapelPro_v6_${today}.xlsx`);
+      XLSX.writeFile(wb, `Backup_GuruMapelPro_v6_1_${today}.xlsx`);
     }
 
     function getBulanSemester(smt) { return smt==='Ganjil' ? [{num:'07',nama:'Jul'},{num:'08',nama:'Ags'},{num:'09',nama:'Sep'},{num:'10',nama:'Okt'},{num:'11',nama:'Nov'},{num:'12',nama:'Des'}] : [{num:'01',nama:'Jan'},{num:'02',nama:'Feb'},{num:'03',nama:'Mar'},{num:'04',nama:'Apr'},{num:'05',nama:'Mei'},{num:'06',nama:'Jun'}]; }
     function avg(a) { return (!a||!a.length)?null:a.reduce((x,y)=>x+y,0)/a.length; }
 
     function renderLaporan() {
+      const kp = db.kepsekInfo || { nama: '', nip: '-', ttdUrl: '' };
+      const elKpNama = document.getElementById('prtKepsekNama');
+      const elKpNIP = document.getElementById('prtKepsekNIP');
+      const elKpTTD = document.getElementById('ttdImgKepsek');
+      if (elKpNama) elKpNama.innerText = kp.nama || '__________________________';
+      if (elKpNIP) elKpNIP.innerText = 'NIP. ' + (kp.nip && kp.nip !== '' ? kp.nip : '-');
+      if (elKpTTD) elKpTTD.innerHTML = kp.ttdUrl ? `<img src="${kp.ttdUrl}" class="max-h-14 object-contain">` : '';
+
       const ta=getTA(), smt=getSmt(), fKls=document.getElementById('fltKelas').value, fMpl=document.getElementById('fltMapel').value, bln=getBulanSemester(smt);
       const jMulai=document.getElementById('fltJrnMulai').value, jSelesai=document.getElementById('fltJrnSelesai').value;
       const bT=Number(document.getElementById('bobotT').value)||0, bUH=Number(document.getElementById('bobotUH').value)||0, bUS=Number(document.getElementById('bobotUS').value)||0, kktp=Number(document.getElementById('valKKTP').value)||75;
