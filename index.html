@@ -289,7 +289,8 @@
             <input type="file" id="qrFile" accept="image/*" capture="environment" onchange="scanQRFromFile()" class="w-full text-xs border p-1.5 rounded">
             <div class="flex gap-2"><input type="text" id="qrManualInput" placeholder="Scan / NISN..." onkeypress="if(event.key==='Enter') submitQRManual()" class="flex-1 text-xs border p-2 rounded dark:bg-slate-700"><button onclick="submitQRManual()" class="bg-slate-800 text-white px-3 rounded text-xs">OK</button></div>
             <div class="flex gap-2"><button onclick="startQR()" class="flex-1 bg-blue-700 text-white py-2 rounded text-xs">Live Kamera</button><button onclick="stopQR()" class="flex-1 bg-red-600 text-white py-2 rounded text-xs">Stop</button></div>
-            <div id="qr-reader"></div><p id="qrResult" class="text-xs text-center font-semibold"></p>
+            <div id="qr-reader" class="w-full rounded overflow-hidden"></div>
+            <div id="qrResult" class="hidden text-xs text-center font-bold p-2.5 rounded-lg border"></div>
           </div>
           <div class="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm space-y-3">
             <div class="flex justify-between items-center">
